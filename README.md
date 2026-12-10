@@ -1,133 +1,82 @@
-# MOVA — Análise da marcha para fisioterapia
+# MOVA · Engenharia de software e visão computacional
 
-**Transformando movimento em informação.**
+**Next.js · React · TypeScript · Tailwind CSS · Supabase · MediaPipe · Python**
 
-O MOVA ajuda o fisioterapeuta a acompanhar a marcha do paciente — passos, ritmo e simetria entre os pés — a partir de um vídeo ou de um sensor no pé, sem equipamento de laboratório. O profissional grava, o sistema conta, e o fisioterapeuta revisa e decide.
+O MOVA nasceu para investigar se vídeos comuns de caminhada poderiam apoiar a análise da marcha. O trabalho reuniu uma aplicação web, persistência multi-organização, relatórios PDF e experimentos de detecção temporal. Este repositório é uma edição independente para portfólio: apresenta o código e as conclusões publicáveis, preservando o projeto original em ambiente privado.
 
-> ⚠️ **Leia antes de usar:** o MOVA é uma **ferramenta de apoio ao fisioterapeuta**. Não faz diagnóstico, não emite laudo e não substitui o julgamento profissional. **Não é validação clínica.** Os resultados valem para os casos testados, descritos com honestidade na seção [Resultados](#-resultados-honestos) — inclusive os que **não** funcionaram.
+> O MOVA é um projeto experimental de software e visão computacional. Os modelos de detecção de passos foram validados apenas nos conjuntos de dados descritos em [Pesquisa e resultados](#pesquisa-e-resultados); não há validação clínica. O sistema não deve ser utilizado para diagnóstico ou decisões clínicas.
 
----
+[Decisão técnica](docs/TEST_REPORT_FINAL.md) · [Arquitetura e limites](docs/ARCHITECTURE.md) · [Qualidade e segurança](docs/PUBLICATION_REVIEW.md) · [Dependências e direitos](NOTICE.md)
 
-## Em 30 segundos
+## Engenharia implementada
 
-| | |
+| Área | O que o código oferece | Limite atual |
+|---|---|---|
+| Autenticação | Supabase SSR, cookies PKCE, login, recuperação e proteção de rotas | Requer ambiente próprio configurado; os testes desta edição são offline |
+| Pacientes e avaliações | Cadastro, edição, arquivamento, histórico e APIs com escopo organizacional | Sem dados incluídos; persistência depende do schema |
+| Persistência | RPC transacional para avaliação e métricas, idempotência e integridade referencial | SQL fornecido para revisão; nada é aplicado automaticamente |
+| Vídeo | Seleção/captura, MediaPipe no navegador, TCN de detecção de contatos por pé em JavaScript e revisão de resultados | Confiável apenas nas condições validadas (ver [Pesquisa e resultados](#pesquisa-e-resultados)); pose detectada não comprova contatos corretos |
+| Sensor IMU | Captura via DeviceMotion e Web Bluetooth, TCN de sensor em JavaScript, abstinência em sinal ruim | Nenhum hardware real testado; o modelo espera IMU no dorso do pé, não celular no bolso |
+| Relatórios | Geração PDF, snapshot versionado, armazenamento privado e download autenticado | Fluxo completo depende de Auth, banco e Storage próprios |
+| Pesquisa | Módulos temporais experimentais, anotação por revisor e comparação um a um em Python | Sem vídeos, modelos de terceiros ou referências privadas |
+
+Cobranças estão desativadas. A disponibilidade de cada integração não é demonstrada apenas pela existência do código.
+
+## Telas do sistema
+
+Prints reais do app em execução local (2026-12-09), sem Supabase configurado. As rotas públicas renderizam normalmente; as telas internas não têm print real porque, sem Supabase, redirecionam para o login (307) — por isso não há imagens de dashboard, avaliação, IMU ou assinatura aqui. Nenhum print foi inventado ou editado além do corte.
+
+### Página inicial
+
+| Desktop (1280 px, página completa) | Celular (390 px) |
 |---|---|
-| **Para quem** | Fisioterapeutas e clínicas de reabilitação |
-| **O que faz** | Conta passos por pé, calcula cadência e simetria, organiza pacientes e gera relatório em PDF |
-| **Como** | Vídeo lateral no celular **ou** sensor IMU no pé, com um modelo de IA (TCN) rodando no navegador |
-| **O que não faz** | Diagnóstico, laudo, ou análise confiável de qualquer vídeo, de qualquer jeito (ver [Limitações](#-limitações)) |
+| ![Página inicial, desktop](docs/images/screenshot-home-desktop.png) | ![Página inicial, celular](docs/images/screenshot-home-mobile.png) |
 
-![Página inicial do MOVA (desktop)](docs/images/screenshot-home-desktop.png)
+Página inicial pública: cabeçalho, hero e passos de uso. A versão de celular usa barra superior fixa com rolagem horizontal das seções.
 
----
+### Login e cadastro
 
-## Como funciona — 3 passos
-
-### 1 · Cadastre o paciente
-Nome, dados básicos e consentimento (LGPD), em menos de 1 minuto. Os dados ficam isolados por organização.
-
-### 2 · Grave ou envie o vídeo — ou fixe o sensor no pé
-- **Vídeo:** vista lateral, câmera parada, boa luz, pessoa inteira no quadro.
-- **Sensor:** celular fixado no pé/tornozelo, ou sensor IMU por Bluetooth.
-
-### 3 · Revise e gere o relatório
-O resultado aparece em linguagem simples — passos, ritmo, regularidade — com um aviso claro sobre a confiança daquela medição. O fisioterapeuta revisa, anota as observações e baixa o PDF.
-
-![Página inicial do MOVA no celular](docs/images/screenshot-home-mobile.png)
-
-![Como a análise funciona](docs/images/architecture.png)
-
----
-
-## Resultados honestos
-
-Meta técnica do projeto: **F1 ≥ 0,90** na identificação de contatos dos pés, com tolerância de **±100 ms**. F1 combina precisão e recall: 1,00 seria perfeito, 0,90 significa 9 acertos em cada 10 eventos, no tempo certo.
-
-### ✅ O que funciona
-
-| Caso testado | Resultado | Base |
-|---|---:|---|
-| **Vídeo em laboratório** (adultos saudáveis) | **F1 0,984** · erro de cadência 2,5% · abstinência 0/152 | TCN treinado no GPJATK, 152 sequências, 32 sujeitos |
-| **Sensor IMU no pé** (geral) | **F1 0,918** · erro de cadência 1,52% · abstinência 0/1.020 | IPOL, 230 sujeitos, 1.020 trials, 40.465 passos |
-| **Sensor — contato do pé** | **F1 0,936** | IPOL, só o evento de contato (TS) |
-| **Sensor — saudável / ortopédico** | F1 0,977 / 0,945 | IPOL, por grupo |
-
-![F1 do vídeo em laboratório](docs/images/results-f1-video-lab.png)
-
-![F1 do sensor por grupo](docs/images/results-f1-sensor.png)
-
-![Erro de cadência por método](docs/images/results-cadence-error.png)
-
-### ❌ O que NÃO funciona ainda
-
-| Caso testado | Resultado | O que isso significa |
-|---|---:|---|
-| **Vídeo em marcha patológica geral** | F1 **0,799** | Abaixo da meta. Só paralisia cerebral pediátrica passou (0,916, amostra pequena) |
-| **Vídeo fora do laboratório (YouTube, 33 vídeos)** | F1 **0,154** · erro de cadência 43,6% | Não use vídeo de rua: o modelo detecta só 1 em cada 3 passos |
-| **Sensor — grupo neurológico** | F1 **0,894** (meta 0,90, faltam 0,006) | O contato do pé, isolado, passou (0,912); o gargalo é o fim do passo |
-| **Hardware real** | **Não testado** | Nenhum celular foi fixado no pé de ninguém; nenhum sensor Bluetooth real foi pareado |
-| **Cobrança real** | **Desativada** | Webhook 501, checkout desligado de propósito |
-
-![F1 do vídeo fora do laboratório](docs/images/results-f1-video-real.png)
-
-**Regra do sistema:** quando o sinal é ruim, o MOVA se abstém em vez de inventar um número. Isso é proposital — e é por isso que a abstinência aparece tanto nos testes de vídeo selvagem.
-
-Detalhes completos, com metodologia e tabelas por vídeo: [docs/TEST_REPORT_FINAL.md](docs/TEST_REPORT_FINAL.md) · [docs/TEST_REPORT_VIDEO_V4.md](docs/TEST_REPORT_VIDEO_V4.md) · [docs/TEST_REPORT_REAL_VIDEOS.md](docs/TEST_REPORT_REAL_VIDEOS.md)
-
----
-
-## Telas
-
-| Página inicial (desktop) | Login (celular) |
+| Login, desktop | Login, celular (após correção M1) |
 |---|---|
-| ![Página inicial](docs/images/screenshot-home-desktop.png) | ![Login no celular](docs/images/screenshot-login-mobile.png) |
+| ![Tela de login, desktop](docs/images/screenshot-login-desktop.png) | ![Tela de login, celular](docs/images/screenshot-login-mobile.png) |
 
-Design avaliado em 2026-12-09: **nota 8,0/10** — simples o suficiente para usar no celular, sem encher a tela de dados. Ver [docs/DESIGN_REVIEW.md](docs/DESIGN_REVIEW.md).
+| Cadastro, desktop | Cadastro, celular (após correção M1) |
+|---|---|
+| ![Tela de cadastro, desktop](docs/images/screenshot-signup-desktop.png) | ![Tela de cadastro, celular](docs/images/screenshot-signup-mobile.png) |
 
----
+Formulários de autenticação Supabase (PKCE): e-mail e senha, com links para entrar, criar acesso e recuperar senha. Os prints de celular são da versão corrigida, com 18 px de folga entre o campo de senha e o botão e altura mínima de 48 px.
 
-## Como rodar localmente
+### Termos de Uso e Privacidade
 
-Pré-requisitos: **Node.js 20+** e npm. Python 3 é necessário só para os testes de comparação temporal.
+![Termos de Uso e Privacidade, desktop](docs/images/screenshot-termos-desktop.png)
 
-```bash
-npm ci --ignore-scripts
-cp .env.example .env.local   # configure o Supabase (abaixo)
-npm run dev                  # http://localhost:3000
+Página pública `/termos` (HTTP 200 sem Supabase): texto do rascunho `mova-lgpd-1`, com aviso de que é provisório e deve ser revisado por advogado antes de qualquer uso com dados reais de pacientes.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+  V[Vídeo local] --> P[MediaPipe no navegador]
+  P --> T[TCN de vídeo em JS]
+  I[IMU no pé] --> S[TCN de sensor em JS]
+  T --> E[Análise experimental e revisão]
+  S --> E
+  E --> A[APIs Next.js]
+  A --> S2[Auth e organização]
+  A --> D[PostgreSQL: avaliações e métricas]
+  D --> R[Snapshot e PDF]
+  R --> B[Storage privado]
+  B --> U[Download autenticado]
 ```
 
-A página inicial funciona sem Supabase. As rotas privadas (pacientes, avaliações) exigem um projeto Supabase configurado:
+![Diagrama de arquitetura: captura, percepção, TCN, revisão, APIs, persistência e relatório](docs/images/architecture.png)
 
-```bash
-NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=sua-chave-anon
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
+A aplicação distingue baixa qualidade de pose, ausência de medidas suficientes e resultados estimados. Velocidade exige distância medida correspondente ao intervalo. O detector de vídeo é o TCN treinado no GPJATK (`public/video/tcn-weights-gpjatak.json`, fold 0, 71.666 parâmetros), com a heurística v1.2 como fallback quando o TCN se abstém. O detector de sensor é o TCN treinado no IPOL (`public/imu/tcn-weights-fold0.json`), portado para JavaScript com paridade verificada contra o PyTorch.
 
-> 🔒 **Nunca** coloque a `service_role key` em variável `NEXT_PUBLIC_` nem commite `.env.local`. O `.env.example` traz só placeholders. Sem as chaves de servidor, o app funciona em modo demonstração (sem cobrança).
-
-Aplique as migrations em ordem, num ambiente isolado, antes do primeiro uso:
-
-```bash
-# supabase/migrations/001–009, em ordem, no seu projeto Supabase
-```
-
-### Testes
-
-```bash
-npm run typecheck   # TypeScript
-npm run lint        # ESLint
-npm test            # Vitest — 362 testes, 38 arquivos ✅
-npm run test:python # 14 testes ✅
-npm run build       # Build de produção ✅
-```
-
----
-
-## Estrutura do projeto
+## Estrutura
 
 ```text
-src/app/              páginas e APIs (App Router)
+src/app/              páginas e APIs
 src/components/       interface, análise de vídeo/sensor e relatórios
 src/lib/              domínio, Supabase e módulos experimentais
 src/lib/experimental/ TCN de vídeo (gait-video-tcn.ts) e heurísticas v1.1/v1.2
@@ -135,43 +84,114 @@ src/lib/imu/          coleta IMU e TCN de sensor em JS
 public/video/         pesos do TCN de vídeo (GPJATK, fold 0)
 public/imu/           pesos do TCN de sensor (IPOL, fold 0) + demonstração
 model/                treino do sensor (PyTorch/ONNX, 5 folds) e resultados
-supabase/migrations/  esquema 001–009 (RLS, integridade, consentimento LGPD)
-research/             comparação temporal em Python
-tests/                testes offline (sem contas reais)
-docs/                 relatórios, roteiro de demonstração e imagens
+supabase/migrations/  esquema incremental 001–009, sem dados
+research/             comparação temporal Python e testes sintéticos
+tests/                testes offline de software (sem contas reais)
+docs/                 documentação pública revisada
 ```
 
-### Arquitetura (resumo)
+## Executar localmente
 
-Vídeo ou IMU → percepção no navegador (MediaPipe / DeviceMotion) → modelo TCN em JavaScript → passos por pé, cadência e simetria → revisão do fisioterapeuta → relatório PDF e evolução, com persistência no Supabase (PostgreSQL + RLS).
+Pré-requisitos usados na verificação: Node.js 20+ e npm; Python 3 para os testes de comparação. Consulte as versões registradas no relatório de qualidade.
 
-## Segurança e privacidade
+```bash
+npm ci --ignore-scripts
+npm run dev
+```
 
-- Autenticação Supabase (PKCE), rotas protegidas por middleware, autorização por organização em todas as APIs.
-- Row Level Security (migrations 001–009), armazenamento privado, exclusão definitiva de paciente (LGPD art. 18) e `audit_logs`.
-- Headers de segurança, rate limiting nas APIs sensíveis, teto de upload (100 MB) e validação estrita de entrada (Zod).
-- Consentimento registrado (`consent_given_at`, versão `mova-lgpd-1`).
-- Detalhes e checklist de configuração antes de expor o app: [docs/SECURITY_SALES_REPORT.md](docs/SECURITY_SALES_REPORT.md)
+A página inicial pode ser explorada em `http://localhost:3000` sem Supabase. As rotas privadas exigem autenticação; esta edição não simula acesso nem fornece contas prontas.
 
-## Planos (sugestão — a confirmar)
+Para usar integrações em um ambiente descartável próprio:
 
-> Os valores abaixo são **sugestões**, não preços contratados. A cobrança está **desativada** nesta versão.
+```bash
+cp .env.example .env.local
+```
 
-| Plano | Preço sugerido | Pacientes | Avaliações/mês |
+Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (somente chave pública) e `NEXT_PUBLIC_APP_URL`. Não reutilize projetos de terceiros, dados reais ou credenciais privilegiadas. Revise as migrations em ordem num ambiente isolado compatível com Auth e Storage do Supabase. `npm run dev` e `npm run build` não aplicam SQL.
+
+O analisador baixa WASM e modelo MediaPipe de fontes públicas quando utilizado. Os quadros são processados no navegador; persistência e upload são funcionalidades separadas. Esta publicação não inclui vídeos nem autoriza uso de imagens de terceiros.
+
+## Testes
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run test:python
+npm run build
+```
+
+Resultado verificado em 2026-12-09: **362 testes TypeScript, 38 arquivos, 0 falhas**; 14 testes Python, 0 falhas; typecheck, lint e build passando. Os testes Python exercitam funções existentes de associação temporal e adaptação com fixtures matemáticas. Não treinam modelos nem executam experimentos. Os testes TypeScript cobrem autenticação simulada, autorização, persistência, PDF, vídeo, sensor e regras temporais — incluindo paridade JS/PyTorch do TCN de vídeo. Não comprovam funcionamento remoto ou precisão clínica.
+
+## Pesquisa e resultados
+
+Meta técnica do projeto: **F1 ≥ 0,90** na identificação de contatos dos pés, com tolerância de **±100 ms**. F1 combina precisão e recall; 1,00 seria perfeito.
+
+### Vídeo — TCN treinado do zero no GPJATK real
+
+Validação leave-subjects-out, 152 sequências, 1.035 eventos de contato derivados de MoCap (Vicon, 100 Hz) pelo algoritmo de Zeni et al., 32 sujeitos saudáveis em laboratório.
+
+| Método | F1 ±100 ms | Precisão | Recall | Erro de cadência |
+|---|---:|---:|---:|---:|
+| **TCN vídeo (do zero, GPJATK)** | **0,984** | 0,985 | 0,984 | 2,5% |
+| TCN vídeo (fine-tuned) | 0,973 | 0,973 | 0,974 | 2,8% |
+| Heurística v1.2 | 0,811 | 0,814 | 0,809 | 5,2% |
+| Heurística v1.1 | 0,763 | 0,815 | 0,717 | 4,1% |
+
+Pé direito F1 0,986; vista oblíqua F1 0,962. O modelo integrado ao app é o TCN do zero, fold 0 (F1 0,988 no fold), limiar 0,45. Auditoria independente da validação não encontrou vazamento entre folds; controle negativo (GT +333 ms) colapsou para F1 0,000.
+
+![F1 do TCN de vídeo em laboratório (GPJATK)](docs/images/results-f1-video-lab.png)
+
+### Vídeo — fora do laboratório (validação v4, 2026-12-09)
+
+| Caso | Método | F1 ±100 ms | Erro de cadência |
 |---|---:|---:|---:|
-| Demonstração | R$ 0 | 10 | 3 |
-| Profissional | R$ 79/mês | 100 | 100 |
-| Clínicas | R$ 249/mês | 1.000 | 1.000 |
+| Marcha patológica real (LIVE-GaitNeuroKids, 59 crianças, 38 janelas, 191 eventos) | TCN GPJATK fine-tuned | **0,799** geral; paralisia cerebral 0,916; marcha na ponta dos pés 0,568; desenvolvimento típico 0,821 | 14,5% |
+| Vídeo selvagem (33 vídeos do YouTube) | TCN GPJATK (modelo do app) | **0,154** (precisão 0,49 / recall 0,09; a ±300 ms 0,262) | 43,6% (0/8 dentro de ±10%) |
 
-Detalhes e regras comerciais a decidir: [docs/PLANOS.md](docs/PLANOS.md). Termos e Privacidade são **rascunho para advogado**: [docs/TERMOS_PRIVACIDADE.md](docs/TERMOS_PRIVACIDADE.md).
+O colapso no vídeo selvagem é recall, não precisão: 81 passos preditos contra ~249 estimados pela referência FFT. O TCN chega a disparar eventos com a pessoa sentada, sem se abster; a heurística v1.1 abstém-se corretamente nesses casos e erra menos em cadência (25,0%). Em marcha patológica o gargalo também é recall/abstenção em marcha atípica (precisão 0,92–0,95), não temporização. Não existe dataset aberto de AVC, Parkinson ou ortopédico adulto com vídeo + contato por pé (23 fontes novas + 31 anteriores verificadas). Fine-tuning sintético patológico foi descartado: regrediu o GPJATK real de 0,988 para 0,769.
 
-## Limitações — leia antes de vender ou usar
+![F1 do vídeo fora do laboratório (patológico e YouTube)](docs/images/results-f1-video-real.png)
 
-1. **Vídeo só é confiável em laboratório, com adultos saudáveis.** Fora disso (marcha patológica, vídeo de rua, câmera em movimento), a precisão cai muito — ver a tabela acima.
-2. **Sensor exige IMU no dorso do pé.** Celular no bolso é outro sinal e não foi validado; a captura por celular ainda não foi testada com hardware real.
-3. **Eventos do sensor são HO/TS**, não heel-strike direto: o contato (TS) ocorre ~50–120 ms depois do heel-strike. Contagem e cadência são as mesmas; o instante não é.
-4. **Nada aqui é validação clínica.** Não use para diagnóstico, laudo ou decisão de tratamento.
-5. **Cobrança real desativada** e Termos pendentes de revisão jurídica — não venda antes de resolver os itens de [docs/SECURITY_SALES_REPORT.md](docs/SECURITY_SALES_REPORT.md) §6.
+### Sensor IMU — TCN treinado no IPOL
+
+IPOL Human Locomotion (Truong et al., 2019), CC-BY-NC-SA: 230 sujeitos, 1.020 trials, 8,5 h a 100 Hz, 40.465 passos anotados por especialista; dois IMUs no dorso de cada pé. Validação leave-subjects-out, 5 folds.
+
+| Grupo | F1 ±100 ms |
+|---|---:|
+| **Geral** | **0,918** |
+| Saudável | 0,977 |
+| Ortopédico | 0,945 |
+| **Neurológico** | **0,894** (meta 0,90; faltam 0,006) |
+
+Contato do pé (TS) isolado: F1 0,932 geral; 0,912 no grupo neurológico. Erro médio de cadência 1,52%; 1.003/1.020 trials dentro de ±10%; abstinência 0/1.020. Baseline heurística por giroscópio: F1 0,639. Ressalva de definição: o IPOL anota o período de atividade do pé do heel-off (HO) ao toe-strike (TS); o TS ocorre ~50–120 ms depois do heel-strike. Contagem e cadência são equivalentes; o instante não é o heel-strike.
+
+![F1 do sensor IMU por grupo (IPOL)](docs/images/results-f1-sensor.png)
+
+![Erro de cadência por método](docs/images/results-cadence-error.png)
+
+### Histórico
+
+Quatro métodos processaram 44 gravações laterais de 44 participantes do GaHu-Video V2:
+
+| Método | Vídeos processados | Contatos candidatos |
+|---|---:|---:|
+| MOVA | 44/44 | 963 |
+| MyoGait Heavy | 44/44 | 1.643 |
+| MyoGait Lite | 44/44 | 2.131 |
+| VideoGait | 44/44 | 587 |
+
+São **176 processamentos, não 176 participantes e não contatos validados**. Não havia referência independente suficiente de contatos por pé nessa amostra. O MOVA se absteve de fornecer cadência nos 44 vídeos.
+
+Um ensaio IntellEvent em dois vídeos de desenvolvimento, com dez contatos anotados, encontrou quatro correspondências, oito eventos extras e seis contatos perdidos a ±100 ms. Precisão exploratória de 33,3%, recall de 40% e F1 de 36,4%. Isso não constitui teste independente nem validação clínica.
+
+## Estado e segurança
+
+O motor de vídeo está integrado ao app (TCN GPJATK) e o motor de sensor está portado para JavaScript (TCN IPOL); nenhum dos dois foi testado com hardware real — nenhum celular foi fixado no pé de ninguém, nenhum sensor Bluetooth real foi pareado. A edição serve para estudo de engenharia, não para atendimento de pacientes. Dependências com alertas conhecidos permanecem documentadas: **não exponha a aplicação à internet**. Não há deploy associado a esta publicação.
+
+Segurança implementada: autenticação Supabase (PKCE), Row Level Security (migrations 001–009), autorização por organização em todas as APIs, armazenamento privado, exclusão definitiva de paciente (LGPD art. 18), `audit_logs`, headers de segurança, rate limiting nas APIs sensíveis, teto de upload (100 MB) e validação estrita de entrada (Zod).
+
+O histórico privado, runbooks de recuperação, backups, mídia acadêmica e evidências brutas não foram importados. O código de aplicação e as migrations foram preservados sem alteração funcional. A seleção pública de testes tem escopo menor que a suíte interna; veja o relatório de revisão.
 
 ## Dados e licenças
 
@@ -188,28 +208,19 @@ Os dados brutos desses datasets **não** estão neste repositório (só os pesos
 
 | Documento | Conteúdo |
 |---|---|
-| [docs/TEST_REPORT_FINAL.md](docs/TEST_REPORT_FINAL.md) | Relatório final completo: números, segurança, vendas, testes |
+| [docs/TEST_REPORT_FINAL.md](docs/TEST_REPORT_FINAL.md) | Relatório final completo: números, segurança, testes |
 | [docs/TEST_REPORT_VIDEO_V4.md](docs/TEST_REPORT_VIDEO_V4.md) | Validação em marcha patológica e vídeo selvagem |
 | [docs/TEST_REPORT_REAL_VIDEOS.md](docs/TEST_REPORT_REAL_VIDEOS.md) | Teste com 33 vídeos reais do YouTube |
 | [docs/VIDEO_TCN_INTEGRATION.md](docs/VIDEO_TCN_INTEGRATION.md) | Como o TCN de vídeo foi portado para JavaScript |
+| [docs/MODEL_NEURO_REPORT.md](docs/MODEL_NEURO_REPORT.md) | Melhoria do grupo neurológico do sensor (0,884 → 0,894) |
 | [docs/DESIGN_REVIEW.md](docs/DESIGN_REVIEW.md) | Auditoria de design/UX (nota 8,0/10) |
-| [docs/DEMO_ROTEIRO.md](docs/DEMO_ROTEIRO.md) | Roteiro de demonstração de 10 minutos |
-| [docs/SECURITY_SALES_REPORT.md](docs/SECURITY_SALES_REPORT.md) | Segurança e preparação para vendas |
+| [docs/SECURITY_SALES_REPORT.md](docs/SECURITY_SALES_REPORT.md) | Segurança e checklist de configuração |
+| [docs/GAIT_FINAL_DECISION.md](docs/GAIT_FINAL_DECISION.md) | Decisão técnica histórica (motor suspenso na edição anterior) |
 | [CHANGELOG.md](CHANGELOG.md) | O que foi feito em 2026-12-09 |
 
-## Como contribuir / testar
+## Como contribuir
 
 1. Leia [docs/TEST_REPORT_FINAL.md](docs/TEST_REPORT_FINAL.md) §8–§9 antes de mexer no motor — os limites e as decisões pendentes estão lá.
 2. Rode `npm run typecheck && npm run lint && npm test && npm run build` antes de abrir qualquer alteração.
 3. Não commite `.env.local`, vídeos, dados de pacientes ou dados brutos de terceiros. Pesos ONNX em `model/` são publicados de propósito (ver `.gitignore`).
 4. Para validar com hardware real, siga o protocolo em [docs/TEST_REPORT_FINAL.md](docs/TEST_REPORT_FINAL.md) §8 e compare com contagem manual de um fisioterapeuta.
-
----
-
-## English summary
-
-**MOVA** is a gait-analysis support tool for physiotherapists: record a patient walking with a phone camera or a foot IMU, and get steps per foot, cadence and symmetry, plus patient management and PDF reports. A video TCN reaches **F1 0.984** on lab data (GPJATK, healthy adults only) and an IMU TCN reaches **F1 0.918** on IPOL — but video drops to **F1 0.799** on pathological gait and **0.154** on wild YouTube video, and nothing has been tested on real hardware. **Support tool, not a diagnosis; no clinical validation; billing disabled (demo mode).**
-
----
-
-*Feito para ajudar o fisioterapeuta — sem sobrecarregá-lo de dados, e sem prometer o que ainda não foi provado.*
